@@ -1,0 +1,4 @@
+{"episode_id":"1","accepted":true,"resources":{"latency_ms":405,"cost_usd":0.008}}
+{"episode_id":"2","accepted":true,"resources":{"latency_ms":500,"cost_usd":0.01}}
+{"episode_id":"3","accepted":false,"resources":{"latency_ms":409,"cost_usd":null}}
+{"episode_id":"4","accepted":true,"resources":{"latency_ms":501,"cost_usd":0.005}}

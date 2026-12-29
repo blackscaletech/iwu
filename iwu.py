@@ -1,24 +1,268 @@
-"""IWU-S20 reference implementation.
+"""IWU counts verified jobs that meet declared resource limits.
 
-IWU-S20 reports additive, reference-centered verified success surprisal.
-The module has no third-party runtime dependencies.
+Use Outcomes for one system, merge for disjoint reports, and paired_bounds
+for matched comparisons. The original S20 scoring API is preserved below.
 """
-
 from __future__ import annotations
 
 import hashlib
 import json
 import math
 import random
+import re
+import struct
 import unicodedata
 from collections import defaultdict
+from dataclasses import dataclass
+from threading import Lock
 from typing import Any, Iterable, Mapping
 
+OUTCOMES_PROFILE = "iwu.outcomes/1-draft"
+MAX_SAFE_INTEGER = (1 << 53) - 1
+_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,95}")
+_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+_CELLS = tuple(f"{v}.{b}" for v in ("pass", "fail", "unknown")
+               for b in ("met", "exceeded", "unknown"))
+_UNSET = object()
+
+
+def _values(values, *, limits=False):
+    if values is _UNSET:
+        return {}
+    if type(values) is not dict:
+        raise ValueError("limits and resources must be dictionaries")
+    clean = {}
+    for key, value in values.items():
+        if type(key) is not str or not _NAME.fullmatch(key):
+            raise ValueError("invalid resource name")
+        if value is None and not limits:
+            clean[key] = None
+        elif type(value) in (int, float) and 0 <= value <= MAX_SAFE_INTEGER and not (limits and value == MAX_SAFE_INTEGER):
+            clean[key] = value or 0
+        else:
+            raise ValueError("invalid limit or resource value")
+    return clean
+
+
+def _identity(contract, system, limits):
+    if any(type(x) is not str or not _ID.fullmatch(x) for x in (contract, system)):
+        raise ValueError("expected short ASCII contract and system identifiers")
+    limits = _values(limits, limits=True)
+    wire = "".join(f"{k}={struct.pack('>d', limits[k]).hex()}\n" for k in sorted(limits))
+    return dict(profile=OUTCOMES_PROFILE, contract=contract, system=system, limits=limits,
+                limits_id=hashlib.sha256(wire.encode("ascii")).hexdigest())
+
+
+def _report(identity, counts):
+    n = sum(counts.values())
+    if n > MAX_SAFE_INTEGER:
+        raise OverflowError("job count exceeds the interoperable integer range")
+    q = counts["pass.met"]
+    u = counts["pass.unknown"] + counts["unknown.met"] + counts["unknown.unknown"]
+    p = sum(v for k, v in counts.items() if k.startswith("pass."))
+    lo = q / n * 1000 if n else None
+    hi = (q + u) / n * 1000 if n else None
+    return {**identity, "limits": identity["limits"].copy(), "counts": counts.copy(),
+            "jobs": n, "passed": p, "qualified": q, "missed": n - q - u, "unknown": u,
+            "per_1000": None if u else lo, "lower_per_1000": lo, "upper_per_1000": hi}
+
+
+class Outcomes:
+    """Accumulate terminal jobs under one fixed contract, system and set of limits.
+
+    record() counts each call. De-duplicate upstream. Use report() for a
+    cumulative snapshot. Reuse this object for the life of the stream.
+    """
+
+    def __init__(self, contract: str, system: str, *, limits=_UNSET, meter=None):
+        self._identity = _identity(contract, system, limits)
+        self._counts = dict.fromkeys(_CELLS, 0)
+        self._jobs = 0
+        self._lock = Lock()
+        self._counter = None
+        self.export_errors = 0
+        if meter is not None:
+            if not callable(getattr(meter, "create_counter", None)):
+                raise TypeError("invalid OpenTelemetry meter")
+            self._counter = meter.create_counter(
+                "iwu.job.count", unit="{job}",
+                description="Terminal jobs by verifier result and resource limits.",
+            )
+            if not callable(getattr(self._counter, "add", None)):
+                raise TypeError("meter must create a counter with add()")
+
+    def record(self, accepted: bool | None, resources=_UNSET) -> str:
+        """Count a final outcome. None means unobserved, False means known failure."""
+        if accepted is not None and type(accepted) is not bool:
+            raise ValueError("expected a boolean verdict or None")
+        values = _values(resources)
+        verdict = "unknown" if accepted is None else "pass" if accepted else "fail"
+        budget = "met"
+        for key, cap in self._identity["limits"].items():
+            value = values.get(key)
+            if value is None:
+                budget = "unknown"
+            elif value > cap:
+                budget = "exceeded"
+                break
+        with self._lock:
+            if self._jobs >= MAX_SAFE_INTEGER:
+                raise OverflowError("too many jobs in this stream")
+            self._counts[f"{verdict}.{budget}"] += 1
+            self._jobs += 1
+        if self._counter is not None:
+            try:
+                self._counter.add(1, {
+                    "iwu.contract": self._identity["contract"],
+                    "iwu.system": self._identity["system"],
+                    "iwu.limits.id": self._identity["limits_id"],
+                    "iwu.verdict": verdict,
+                    "iwu.budget": budget,
+                })
+            except Exception:
+                # A local job already counted must never be retried on export failure.
+                with self._lock:
+                    self.export_errors += 1
+        if verdict == "fail" or budget == "exceeded":
+            return "missed"
+        if verdict == "unknown" or budget == "unknown":
+            return "unknown"
+        return "qualified"
+
+    def report(self) -> dict:
+        """Return a detached cumulative snapshot. No observations means no rate."""
+        with self._lock:
+            return _report(self._identity, self._counts)
+
+
+def _validate(report):
+    if type(report) is not dict:
+        raise ValueError("expected a report")
+    ident = _identity(report.get("contract"), report.get("system"), report.get("limits"))
+    counts = report.get("counts")
+    if type(counts) is not dict or counts.keys() != set(_CELLS):
+        raise ValueError("expected all nine outcome cells")
+    # A parsed JSON number like 1.0 is an integer in the common wire format.
+    for name, value in counts.items():
+        if (type(value) not in (int, float) or not 0 <= value <= MAX_SAFE_INTEGER or int(value) != value):
+            raise ValueError("invalid job count")
+        if not ident["limits"] and value and not name.endswith(".met"):
+            raise ValueError("an empty budget must be met")
+    expected = _report(ident, {k: int(v) for k, v in counts.items()})
+    if report.keys() != expected.keys():
+        raise ValueError("unexpected report fields")
+    for key, value in expected.items():
+        actual = report[key]
+        if type(value) is float:
+            good = (type(actual) in (int, float) and 0 <= actual <= 1000
+                    and abs(actual - value) <= 1e-9)
+        elif type(value) is int:
+            good = type(actual) in (int, float) and actual == value
+        else:
+            good = type(actual) is type(value) and actual == value
+        if not good:
+            raise ValueError(f"inconsistent report field {key}")
+    return ident
+
+
+def merge(reports: list[dict]) -> dict:
+    """Add validated snapshots from disjoint jobs. Never add overlapping time windows."""
+    if type(reports) is not list or not reports:
+        raise ValueError("expected a nonempty list of reports")
+    total = dict.fromkeys(_CELLS, 0)
+    identity = None
+    for report in reports:
+        current = _validate(report)
+        if identity is not None and current != identity:
+            raise ValueError("incompatible contract, system or limits")
+        identity = current
+        for key in _CELLS:
+            total[key] += int(report["counts"][key])
+    return _report(identity, total)
+
+
+# Optional comparison of matched jobs at two service levels.
+
+def _extremes(tight, relaxed):
+    if tight == 1 and relaxed == 0:
+        raise ValueError("tight success must imply relaxed success")
+    # Possible completions form a chain 00 <= 01 <= 11. A known tight
+    # success forces relaxed success, and a relaxed failure forces tight failure.
+    low = 0 if tight is None else tight
+    high = 1 if relaxed is None else relaxed
+    return (low, low if relaxed is None else relaxed), (high if tight is None else tight, high)
+
+
+@dataclass
+class _Gains:
+    tight: int = 0
+    relaxed: int = 0
+    down: int = 0
+    up: int = 0
+
+    def add(self, candidate, reference):
+        tight = candidate[0] - reference[0]
+        relaxed = candidate[1] - reference[1]
+        self.tight += tight
+        self.relaxed += relaxed
+        # Each system loses 0 or 1 success on tightening, so the change
+        # in their difference is -1, 0 or 1.
+        self.down += tight < relaxed
+        self.up += tight > relaxed
+
+    def minimum(self, n, m):
+        # Choose negative changes first, then zeros, then any forced positives.
+        return self.relaxed - min(m, self.down) + max(0, m - (n - self.up))
+
+
+def paired_bounds(rows, m):
+    """Bound candidate minus reference successes when exactly m shared jobs are tight.
+
+    Stream (candidate tight, candidate relaxed, reference tight, reference relaxed)
+    rows of 0, 1 or None. Both tiers must rescore the same job outcomes. Unknown
+    flags may vary freely subject to nesting. Unresolved endpoint totals are None.
+    """
+    if type(m) not in (int, float) or not 0 <= m < 2**53 or int(m) != m:
+        raise ValueError("m must be a nonnegative integer")
+    m = int(m)
+    forward = _Gains()
+    reverse = _Gains()
+    n = 0
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) != 4:
+            raise ValueError("expected four outcomes per matched job")
+        if any(v is not None and (type(v) not in (int, float) or v not in (0, 1)) for v in row):
+            raise ValueError("each outcome must be 0, 1 or None")
+        ct, cr, rt, rr = (None if x is None else int(x) for x in row)
+        c_min, c_max = _extremes(ct, cr)
+        r_min, r_max = _extremes(rt, rr)
+        # The same completion minimizes the difference for every assignment.
+        # Negating the minimum in the opposite direction gives the maximum.
+        forward.add(c_min, r_max)
+        reverse.add(r_min, c_max)
+        n += 1
+    if n == 0 or n >= 2**53 or m > n:
+        raise ValueError("expected nonempty rows and m no larger than the job count")
+    return {
+        "n": n, "m": m,
+        "lo": forward.minimum(n, m), "hi": -reverse.minimum(n, m),
+        "tight": forward.tight if forward.tight == -reverse.tight else None,
+        "relaxed": forward.relaxed if forward.relaxed == -reverse.relaxed else None,
+    }
+
+
+# S20 compatibility. Scores are in bits, separate from job counts.
 
 SPEC_VERSION = "IWU-S20/0.2-draft"
 SCALE_BITS = 20
 SCALE = 1 << SCALE_BITS
-MAX_SAFE_INTEGER = (1 << 53) - 1
+_DERIVED_REL_TOL = 4 * math.ulp(1.0)
+_RECORD_FIELDS = frozenset({
+    "schema", "episode_id", "system_id", "block_id", "registry_id", "stratum_id",
+    "verifier_id", "reference_id", "reference_ticks", "reference_denominator",
+    "reference_source", "accepted", "identity_sha256", "reference_probability",
+    "difficulty_bits", "iwu", "resources",
+})
 
 
 class IWUError(ValueError):
@@ -106,9 +350,11 @@ def resolve_reference(
         trials = _safe_integer(reference_trials, "reference_trials", minimum=1)
         if successes > trials:
             raise IWUError("reference_successes must not exceed reference_trials")
-        # Krichevsky-Trofimov half-count estimate.
-        probability = (successes + 0.5) / (trials + 1.0)
-        ticks = probability_to_ticks(probability)
+        # Round the exact KT fraction to nearest tick, breaking ties upward.
+        denominator = trials + 1
+        ticks = ((2 * successes + 1) * SCALE + denominator) // (2 * denominator)
+        if not 1 <= ticks < SCALE:
+            raise IWUError("reference_probability is outside the representable S20 range")
         source = {
             "method": "krichevsky_trofimov",
             "successes": successes,
@@ -264,6 +510,10 @@ def validate_record(record: Mapping[str, Any]) -> dict[str, Any]:
         raise IWUError(f"schema must equal {SPEC_VERSION}")
 
     output = dict(record)
+    if output.keys() != _RECORD_FIELDS:
+        raise IWUError("record must contain exactly the IWU-S20 fields")
+    if not isinstance(output["resources"], Mapping):
+        raise IWUError("resources must be an object")
     for field in (
         "episode_id",
         "system_id",
@@ -304,25 +554,20 @@ def validate_record(record: Mapping[str, Any]) -> dict[str, Any]:
     if observed_probability != probability:
         raise IWUError("reference_probability does not match reference_ticks")
     difficulty = -math.log2(probability)
-    if not math.isclose(
-        _number(output.get("difficulty_bits"), "difficulty_bits"),
-        difficulty,
-        rel_tol=0.0,
-        abs_tol=1e-15,
-    ):
+    observed_difficulty = _number(output["difficulty_bits"], "difficulty_bits")
+    if abs(observed_difficulty - difficulty) > _DERIVED_REL_TOL * difficulty:
         raise IWUError("difficulty_bits does not match reference_ticks")
     expected_score = score_from_ticks(output["accepted"], ticks)
-    if not math.isclose(
-        _number(output.get("iwu"), "iwu"),
-        expected_score,
-        rel_tol=0.0,
-        abs_tol=1e-12,
-    ):
+    observed_score = _number(output["iwu"], "iwu")
+    if abs(observed_score - expected_score) > _DERIVED_REL_TOL * abs(expected_score):
         raise IWUError("iwu does not match the IWU-S20 formula")
     expected_hash = sha256_json(_core_identity(output))
     if output.get("identity_sha256") != expected_hash:
         raise IWUError("identity_sha256 does not match the core record")
-    output["resources"] = _validated_resources(output.get("resources"))
+    # Allow small cross-runtime log2 differences but sum only local recomputations.
+    output["difficulty_bits"] = difficulty
+    output["iwu"] = expected_score
+    output["resources"] = _validated_resources(output["resources"])
     return output
 
 

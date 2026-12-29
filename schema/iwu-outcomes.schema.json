@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IWU Outcomes 1 draft, aggregate report",
+  "description": "Structural checks only. Validate digest, counts, rate identities and comparison keys before merging.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,95}$",
+      "not": {
+        "pattern": "[^a-zA-Z0-9._:/-]"
+      }
+    },
+    "counter": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "rate": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000
+    }
+  },
+  "required": [
+    "profile",
+    "contract",
+    "system",
+    "limits",
+    "limits_id",
+    "counts",
+    "jobs",
+    "passed",
+    "qualified",
+    "missed",
+    "unknown",
+    "per_1000",
+    "lower_per_1000",
+    "upper_per_1000"
+  ],
+  "properties": {
+    "profile": {
+      "const": "iwu.outcomes/1-draft"
+    },
+    "contract": {
+      "$ref": "#/$defs/id"
+    },
+    "system": {
+      "$ref": "#/$defs/id"
+    },
+    "limits": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "not": {
+          "pattern": "[^a-z0-9_]"
+        }
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "exclusiveMaximum": 9007199254740991
+      }
+    },
+    "limits_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "pass.met",
+        "pass.exceeded",
+        "pass.unknown",
+        "fail.met",
+        "fail.exceeded",
+        "fail.unknown",
+        "unknown.met",
+        "unknown.exceeded",
+        "unknown.unknown"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pass.met": {
+          "$ref": "#/$defs/counter"
+        },
+        "pass.exceeded": {
+          "$ref": "#/$defs/counter"
+        },
+        "pass.unknown": {
+          "$ref": "#/$defs/counter"
+        },
+        "fail.met": {
+          "$ref": "#/$defs/counter"
+        },
+        "fail.exceeded": {
+          "$ref": "#/$defs/counter"
+        },
+        "fail.unknown": {
+          "$ref": "#/$defs/counter"
+        },
+        "unknown.met": {
+          "$ref": "#/$defs/counter"
+        },
+        "unknown.exceeded": {
+          "$ref": "#/$defs/counter"
+        },
+        "unknown.unknown": {
+          "$ref": "#/$defs/counter"
+        }
+      }
+    },
+    "jobs": {
+      "$ref": "#/$defs/counter"
+    },
+    "passed": {
+      "$ref": "#/$defs/counter"
+    },
+    "qualified": {
+      "$ref": "#/$defs/counter"
+    },
+    "missed": {
+      "$ref": "#/$defs/counter"
+    },
+    "unknown": {
+      "$ref": "#/$defs/counter"
+    },
+    "per_1000": {
+      "$ref": "#/$defs/rate"
+    },
+    "lower_per_1000": {
+      "$ref": "#/$defs/rate"
+    },
+    "upper_per_1000": {
+      "$ref": "#/$defs/rate"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "jobs": {
+            "const": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "per_1000": {
+            "type": "null"
+          },
+          "lower_per_1000": {
+            "type": "null"
+          },
+          "upper_per_1000": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "lower_per_1000": {
+            "type": "number"
+          },
+          "upper_per_1000": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "unknown": {
+            "minimum": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "per_1000": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "unknown": {
+            "const": 0
+          },
+          "jobs": {
+            "minimum": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "per_1000": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  ]
+}

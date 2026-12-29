@@ -1,4 +1,4 @@
-name: IWU-S20 conformance
+name: IWU conformance
 
 on:
   push:
@@ -42,6 +42,8 @@ jobs:
         with:
           node-version: '22'
       - name: JavaScript conformance
-        run: node --test tests/test_iwu.mjs
+        run: npm test
       - name: JavaScript cross-language fixture
         run: node tools/crosscheck.mjs --check validation/CROSS-LANGUAGE-RESULTS.json
+      - name: Outcomes interoperability
+        run: python3 tools/compare_outcomes.py

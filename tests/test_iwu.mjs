@@ -63,6 +63,54 @@ test("reference modes and KT boundaries", () => {
   assert.ok(resolveReference({ referenceSuccesses: 128, referenceTrials: 128 }).reference_ticks < SCALE);
 });
 
+test("KT rounding is exact across the safe integer range", () => {
+  const ticks = (referenceSuccesses, referenceTrials) =>
+    resolveReference({ referenceSuccesses, referenceTrials }).reference_ticks;
+  assert.equal(ticks(68_719_673_345, 137_438_953_474), 524_289);
+  assert.equal(ticks(0, SCALE - 1), 1); // half tick
+  assert.equal(ticks(1, SCALE - 1), 2); // one and a half ticks
+  assert.equal(ticks(2 ** 52, Number.MAX_SAFE_INTEGER), SCALE / 2);
+  assert.throws(() => ticks(0, SCALE), IWUError);
+  assert.throws(() => ticks(SCALE - 1, SCALE - 1), IWUError);
+});
+
+test("derived values are recomputed for exchange and aggregation", () => {
+  for (const ticks of [1, 1375, 2750, 3393, SCALE - 1]) {
+    for (const accepted of [true, false]) {
+      const row = record("e", accepted, ticks / SCALE);
+      const received = {
+        ...row,
+        difficulty_bits: row.difficulty_bits * (1 + Number.EPSILON),
+        iwu: row.iwu * (1 + Number.EPSILON),
+      };
+      assert.deepEqual(validateRecord(received), row);
+      assert.equal(measure([received]).iwu_total, row.iwu);
+      assert.notEqual(received.iwu, row.iwu);
+      for (const key of ["difficulty_bits", "iwu"]) {
+        assert.throws(() => validateRecord({ ...row, [key]: row[key] * (1 + 1e-12) }), IWUError);
+      }
+      assert.throws(() => validateRecord({
+        ...row, reference_probability: (ticks / SCALE) * (1 + Number.EPSILON),
+      }), IWUError);
+    }
+  }
+});
+
+test("record fields and resource object are required", () => {
+  const row = record("e", true);
+  for (const key of Object.keys(row)) {
+    const altered = { ...row };
+    delete altered[key];
+    assert.throws(() => validateRecord(altered), IWUError);
+    assert.throws(() => validateRecord({ ...altered, unknown: 1 }), IWUError);
+  }
+  assert.throws(() => validateRecord({ ...row, unknown: 1 }), IWUError);
+  for (const resources of [null, undefined, [], 0, false]) {
+    assert.throws(() => validateRecord({ ...row, resources }), IWUError);
+  }
+  assert.deepEqual(validateRecord(row).resources, {});
+});
+
 test("exactly one reference mode is required", () => {
   assert.throws(() => resolveReference(), IWUError);
   assert.throws(() => resolveReference({ referenceTicks: 1, referenceProbability: 0.5 }), IWUError);
@@ -157,4 +205,23 @@ test("fixed-reference block interval is explicit", () => {
     () => blockBootstrapInterval([record("x", true, 0.5, { blockId: "one" })]),
     IWUError,
   );
+});
+
+test("bootstrap samples power-of-two block counts with replacement", () => {
+  for (const n of [2, 4, 8, 16, 32, 64, 128]) {
+    const rows = Array.from({ length: n }, (_, i) => record(`b${i}`, i < n / 2));
+    const interval = blockBootstrapInterval(rows, { iterations: 500, seed: 42 });
+    assert.ok(interval.lower_iwu_per_episode < 0);
+    assert.ok(interval.upper_iwu_per_episode > 0);
+  }
+});
+
+test("64 blocks with 33 successes admit a zero mean and seeded replay", () => {
+  const rows = Array.from({ length: 64 }, (_, i) => record(`b${i}`, i < 33));
+  const actual = blockBootstrapInterval(rows);
+  assert.equal(actual.point_iwu_per_episode, 1 / 32);
+  assert.ok(actual.lower_iwu_per_episode < 0);
+  assert.ok(actual.upper_iwu_per_episode > 0);
+  assert.deepEqual(actual, blockBootstrapInterval(rows));
+  assert.throws(() => blockBootstrapInterval(rows, { seed: 0.5 }), IWUError);
 });

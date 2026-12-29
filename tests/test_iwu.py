@@ -82,6 +82,56 @@ class IWUS20Tests(unittest.TestCase):
         empirical = resolve_reference(reference_successes=0, reference_trials=1)
         self.assertEqual(empirical["reference_ticks"], ticks)
 
+    def test_kt_exact_rounding(self):
+        def ticks(successes, trials):
+            return resolve_reference(
+                reference_successes=successes, reference_trials=trials
+            )["reference_ticks"]
+
+        self.assertEqual(ticks(68_719_673_345, 137_438_953_474), 524_289)
+        self.assertEqual(ticks(0, SCALE - 1), 1)  # half tick
+        self.assertEqual(ticks(1, SCALE - 1), 2)  # one and a half ticks
+        self.assertEqual(ticks(2**52, 2**53 - 1), SCALE // 2)
+        for s, n in [(0, SCALE), (SCALE - 1, SCALE - 1)]:
+            with self.assertRaises(IWUError):
+                ticks(s, n)
+
+    def test_derived_fields_are_recomputed_for_exchange(self):
+        for ticks in (1, 1375, 2750, 3393, SCALE - 1):
+            for accepted in (True, False):
+                row = record("e", accepted, ticks / SCALE)
+                received = {
+                    **row,
+                    "difficulty_bits": math.nextafter(row["difficulty_bits"], math.inf),
+                    "iwu": math.nextafter(row["iwu"], math.inf),
+                }
+                self.assertEqual(validate_record(received), row)
+                self.assertEqual(measure([received])["iwu_total"], row["iwu"])
+                self.assertNotEqual(received["iwu"], row["iwu"])
+                for key in ("difficulty_bits", "iwu"):
+                    with self.assertRaises(IWUError):
+                        validate_record({**row, key: row[key] * (1 + 1e-12)})
+                with self.assertRaises(IWUError):
+                    validate_record({
+                        **row, "reference_probability": math.nextafter(ticks / SCALE, math.inf)
+                    })
+
+    def test_strict_record_fields_and_resources(self):
+        row = record("e", True)
+        for key in row:
+            altered = dict(row)
+            del altered[key]
+            with self.assertRaises(IWUError):
+                validate_record(altered)
+            with self.assertRaises(IWUError):
+                validate_record({**altered, "unknown": 1})
+        with self.assertRaises(IWUError):
+            validate_record({**row, "unknown": 1})
+        for invalid in (None, [], 0, False):
+            with self.assertRaises(IWUError):
+                validate_record({**row, "resources": invalid})
+        self.assertEqual(validate_record(row)["resources"], {})
+
     def test_exactly_one_reference_mode_required(self):
         with self.assertRaisesRegex(IWUError, "exactly one"):
             resolve_reference()

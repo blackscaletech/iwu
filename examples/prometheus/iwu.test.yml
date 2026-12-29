@@ -1,0 +1,163 @@
+rule_files: [iwu.rules.yml]
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+  - name: Nine cells from the Python exporter repeated every minute
+    interval: 1m
+    input_series:
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+9x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="exceeded"}'
+        values: '0+3x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="unknown"}'
+        values: '0+2x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="fail",iwu_budget="met"}'
+        values: '0+3x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="fail",iwu_budget="exceeded"}'
+        values: '0+2x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="fail",iwu_budget="unknown"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="unknown",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="unknown",iwu_budget="exceeded"}'
+        values: '0+2x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="unknown",iwu_budget="unknown"}'
+        values: '0+2x5'
+    promql_expr_test:
+      - expr: iwu:lower_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 360
+      - expr: iwu:upper_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 560
+  - name: Sparse categories, isolated identities and no traffic
+    interval: 1m
+    input_series:
+      - series: 'iwu_job_count_total{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="fail",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="canary",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="other",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="unknown",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="prod",iwu_contract="other",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="unknown",iwu_budget="exceeded"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",instance="a",iwu_verdict="pass",iwu_budget="unknown"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="idle",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '7x5'
+    promql_expr_test:
+      - expr: iwu:lower_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 0
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",deployment="canary",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 1000
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="other",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 0
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="other",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 0
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+            value: 0
+      - expr: iwu:upper_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 0
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",deployment="canary",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 1000
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="other",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 1000
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="other",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 0
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",deployment="prod",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+            value: 1000
+  - name: Reset in one replica while a second keeps growing
+    interval: 1m
+    input_series:
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '5 6 7 1 2 3'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="b",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+3x5'
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="fail",iwu_budget="met"}'
+        values: '0+4x5'
+    promql_expr_test:
+      - expr: iwu:lower_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 500
+      - expr: iwu:upper_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 500
+  - name: Broken series suppress the affected deployment including otherwise valid siblings
+    interval: 1m
+    input_series:
+      - series: 'iwu_job_count_total{job="agents",deployment="overflow",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="dropped",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="warmup",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="malformed",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="overflow",instance="a",otel_metric_overflow="true"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="dropped",iwu_contract="support-v1",iwu_system="agent-v3",instance="a",iwu_verdict="fail",iwu_budget="met"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="warmup",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="fail",iwu_budget="met"}'
+        values: '_ _ _ _ _ 1'
+      - series: 'iwu_job_count_total{job="agents",deployment="malformed",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="fail",iwu_budget="invalid"}'
+        values: '0+1x5'
+      - series: 'iwu_job_count_total{job="agents",deployment="healthy",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+1x5'
+    promql_expr_test:
+      - expr: iwu:lower_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",deployment="healthy",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 1000
+      - expr: iwu:upper_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",deployment="healthy",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 1000
+      - expr: iwu:unusable_series:count5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:unusable_series:count5m{job="agents",deployment="overflow"}'
+            value: 1
+          - labels: 'iwu:unusable_series:count5m{job="agents",deployment="dropped"}'
+            value: 1
+          - labels: 'iwu:unusable_series:count5m{job="agents",deployment="warmup"}'
+            value: 1
+          - labels: 'iwu:unusable_series:count5m{job="agents",deployment="malformed"}'
+            value: 1
+  - name: Previously busy deployment goes idle
+    interval: 1m
+    input_series:
+      - series: 'iwu_job_count_total{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",instance="a",iwu_verdict="pass",iwu_budget="met"}'
+        values: '0+1x5 5x4'
+    promql_expr_test:
+      - expr: iwu:lower_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:lower_per_1000:rate5m{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 1000
+      - expr: iwu:upper_per_1000:rate5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'iwu:upper_per_1000:rate5m{job="agents",iwu_contract="support-v1",iwu_system="agent-v3",iwu_limits_id="91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726"}'
+            value: 1000
+      - expr: iwu:lower_per_1000:rate5m
+        eval_time: 10m
+        exp_samples: []
+      - expr: iwu:upper_per_1000:rate5m
+        eval_time: 10m
+        exp_samples: []

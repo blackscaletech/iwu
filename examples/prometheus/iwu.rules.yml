@@ -1,0 +1,39 @@
+groups:
+  - name: iwu_outcomes
+    interval: 1m
+    rules:
+      # Fail closed for the affected deployment if any visible series is unsound.
+      - record: iwu:unusable_series:count5m
+        expr: |
+          count by (job, cluster, namespace, deployment) (
+            count_over_time(iwu_job_count_total[5m])
+            unless (
+              count_over_time(iwu_job_count_total{
+                job!="", otel_metric_overflow="",
+                iwu_contract=~"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,95}",
+                iwu_system=~"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,95}",
+                iwu_limits_id=~"[0-9a-f]{64}",
+                iwu_verdict=~"pass|fail|unknown", iwu_budget=~"met|exceeded|unknown"
+              }[5m]) >= 2
+            )
+          )
+      # Detect resets on each original counter before combining replicas.
+      - record: iwu:cell:rate5m
+        expr: |
+          sum without (instance) (rate(iwu_job_count_total[5m]))
+          unless on (job, cluster, namespace, deployment) iwu:unusable_series:count5m
+      - record: iwu:jobs:rate5m
+        expr: |
+          sum without (iwu_verdict, iwu_budget) (iwu:cell:rate5m) > 0
+      - record: iwu:lower_per_1000:rate5m
+        expr: |
+          (
+            sum without (iwu_verdict, iwu_budget) (iwu:cell:rate5m{iwu_verdict="pass",iwu_budget="met"})
+            or 0 * iwu:jobs:rate5m
+          ) / iwu:jobs:rate5m * 1000
+      - record: iwu:upper_per_1000:rate5m
+        expr: |
+          (
+            sum without (iwu_verdict, iwu_budget) (iwu:cell:rate5m{iwu_verdict=~"pass|unknown",iwu_budget=~"met|unknown"})
+            or 0 * iwu:jobs:rate5m
+          ) / iwu:jobs:rate5m * 1000

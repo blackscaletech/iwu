@@ -1,0 +1,407 @@
+{
+  "contract": "support-v1",
+  "system": "agent-v3",
+  "reports": [
+    {
+      "case": "empty",
+      "limits": {},
+      "records": [],
+      "states": [],
+      "expected": {
+        "profile": "iwu.outcomes/1-draft",
+        "contract": "support-v1",
+        "system": "agent-v3",
+        "limits": {},
+        "limits_id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "counts": {
+          "pass.met": 0,
+          "pass.exceeded": 0,
+          "pass.unknown": 0,
+          "fail.met": 0,
+          "fail.exceeded": 0,
+          "fail.unknown": 0,
+          "unknown.met": 0,
+          "unknown.exceeded": 0,
+          "unknown.unknown": 0
+        },
+        "jobs": 0,
+        "passed": 0,
+        "qualified": 0,
+        "missed": 0,
+        "unknown": 0,
+        "per_1000": null,
+        "lower_per_1000": null,
+        "upper_per_1000": null
+      }
+    },
+    {
+      "case": "plain",
+      "limits": {},
+      "records": [
+        [
+          true,
+          {}
+        ],
+        [
+          false,
+          {}
+        ]
+      ],
+      "states": [
+        "qualified",
+        "missed"
+      ],
+      "expected": {
+        "profile": "iwu.outcomes/1-draft",
+        "contract": "support-v1",
+        "system": "agent-v3",
+        "limits": {},
+        "limits_id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "counts": {
+          "pass.met": 1,
+          "pass.exceeded": 0,
+          "pass.unknown": 0,
+          "fail.met": 1,
+          "fail.exceeded": 0,
+          "fail.unknown": 0,
+          "unknown.met": 0,
+          "unknown.exceeded": 0,
+          "unknown.unknown": 0
+        },
+        "jobs": 2,
+        "passed": 1,
+        "qualified": 1,
+        "missed": 1,
+        "unknown": 0,
+        "per_1000": 500.0,
+        "lower_per_1000": 500.0,
+        "upper_per_1000": 500.0
+      }
+    },
+    {
+      "case": "known",
+      "limits": {
+        "latency_ms": 500,
+        "cost_usd": 0.01
+      },
+      "records": [
+        [
+          true,
+          {
+            "latency_ms": 500,
+            "cost_usd": 0.01
+          }
+        ],
+        [
+          false,
+          {}
+        ],
+        [
+          true,
+          {
+            "latency_ms": 501
+          }
+        ],
+        [
+          true,
+          {
+            "cost_usd": 0.009,
+            "latency_ms": 450
+          }
+        ]
+      ],
+      "states": [
+        "qualified",
+        "missed",
+        "missed",
+        "qualified"
+      ],
+      "expected": {
+        "profile": "iwu.outcomes/1-draft",
+        "contract": "support-v1",
+        "system": "agent-v3",
+        "limits": {
+          "latency_ms": 500,
+          "cost_usd": 0.01
+        },
+        "limits_id": "91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",
+        "counts": {
+          "pass.met": 2,
+          "pass.exceeded": 1,
+          "pass.unknown": 0,
+          "fail.met": 0,
+          "fail.exceeded": 0,
+          "fail.unknown": 1,
+          "unknown.met": 0,
+          "unknown.exceeded": 0,
+          "unknown.unknown": 0
+        },
+        "jobs": 4,
+        "passed": 3,
+        "qualified": 2,
+        "missed": 2,
+        "unknown": 0,
+        "per_1000": 500.0,
+        "lower_per_1000": 500.0,
+        "upper_per_1000": 500.0
+      }
+    },
+    {
+      "case": "partial",
+      "limits": {
+        "latency_ms": 500,
+        "cost_usd": 0.01
+      },
+      "records": [
+        [
+          true,
+          {
+            "latency_ms": 500,
+            "cost_usd": 0.01
+          }
+        ],
+        [
+          false,
+          {}
+        ],
+        [
+          true,
+          {
+            "latency_ms": 501
+          }
+        ],
+        [
+          true,
+          {
+            "cost_usd": 0.009,
+            "latency_ms": 450
+          }
+        ],
+        [
+          null,
+          {}
+        ],
+        [
+          true,
+          {
+            "cost_usd": null
+          }
+        ],
+        [
+          null,
+          {
+            "latency_ms": 501
+          }
+        ]
+      ],
+      "states": [
+        "qualified",
+        "missed",
+        "missed",
+        "qualified",
+        "unknown",
+        "unknown",
+        "missed"
+      ],
+      "expected": {
+        "profile": "iwu.outcomes/1-draft",
+        "contract": "support-v1",
+        "system": "agent-v3",
+        "limits": {
+          "latency_ms": 500,
+          "cost_usd": 0.01
+        },
+        "limits_id": "91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",
+        "counts": {
+          "pass.met": 2,
+          "pass.exceeded": 1,
+          "pass.unknown": 1,
+          "fail.met": 0,
+          "fail.exceeded": 0,
+          "fail.unknown": 1,
+          "unknown.met": 0,
+          "unknown.exceeded": 1,
+          "unknown.unknown": 1
+        },
+        "jobs": 7,
+        "passed": 4,
+        "qualified": 2,
+        "missed": 3,
+        "unknown": 2,
+        "per_1000": null,
+        "lower_per_1000": 285.7142857142857,
+        "upper_per_1000": 571.4285714285714
+      }
+    },
+    {
+      "case": "all-cells",
+      "limits": {
+        "latency_ms": 500,
+        "cost_usd": 0.01
+      },
+      "records": [
+        [
+          true,
+          {
+            "latency_ms": 500,
+            "cost_usd": 0.01
+          }
+        ],
+        [
+          true,
+          {
+            "latency_ms": 501
+          }
+        ],
+        [
+          true,
+          {}
+        ],
+        [
+          false,
+          {
+            "latency_ms": 500,
+            "cost_usd": 0.01
+          }
+        ],
+        [
+          false,
+          {
+            "latency_ms": 501
+          }
+        ],
+        [
+          false,
+          {}
+        ],
+        [
+          null,
+          {
+            "latency_ms": 500,
+            "cost_usd": 0.01
+          }
+        ],
+        [
+          null,
+          {
+            "latency_ms": 501
+          }
+        ],
+        [
+          null,
+          {}
+        ]
+      ],
+      "states": [
+        "qualified",
+        "missed",
+        "unknown",
+        "missed",
+        "missed",
+        "missed",
+        "unknown",
+        "missed",
+        "unknown"
+      ],
+      "expected": {
+        "profile": "iwu.outcomes/1-draft",
+        "contract": "support-v1",
+        "system": "agent-v3",
+        "limits": {
+          "latency_ms": 500,
+          "cost_usd": 0.01
+        },
+        "limits_id": "91b8c638ccde45744ca6571a1c5f6882ab884e8602465a793308de52b8d20726",
+        "counts": {
+          "pass.met": 1,
+          "pass.exceeded": 1,
+          "pass.unknown": 1,
+          "fail.met": 1,
+          "fail.exceeded": 1,
+          "fail.unknown": 1,
+          "unknown.met": 1,
+          "unknown.exceeded": 1,
+          "unknown.unknown": 1
+        },
+        "jobs": 9,
+        "passed": 3,
+        "qualified": 1,
+        "missed": 5,
+        "unknown": 3,
+        "per_1000": null,
+        "lower_per_1000": 111.1111111111111,
+        "upper_per_1000": 444.4444444444444
+      }
+    }
+  ],
+  "paired": [
+    {
+      "rows": [
+        [
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          1,
+          1
+        ]
+      ],
+      "m": 2,
+      "expected": {
+        "n": 5,
+        "m": 2,
+        "lo": -1,
+        "hi": 3,
+        "tight": 1,
+        "relaxed": 1
+      }
+    },
+    {
+      "rows": [
+        [
+          1,
+          null,
+          null,
+          0
+        ],
+        [
+          null,
+          1,
+          0,
+          0
+        ]
+      ],
+      "m": 1,
+      "expected": {
+        "n": 2,
+        "m": 1,
+        "lo": 1,
+        "hi": 2,
+        "tight": null,
+        "relaxed": 2
+      }
+    }
+  ]
+}

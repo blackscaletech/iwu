@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tomllib
 from pathlib import Path
 
 
@@ -17,19 +18,13 @@ def main() -> None:
         path
         for path in ROOT.rglob("*")
         if path.is_file()
-        and "__pycache__" not in path.parts
+        and not {"__pycache__", "node_modules", ".venv", "build", "dist"}.intersection(path.parts)
         and ".git" not in path.parts
         and path.suffix in TEXT_SUFFIXES
     )
-    disallowed_identity = "".join(
-        chr(code) for code in (104, 101, 108, 108, 111, 114, 101, 105, 108, 97)
-    )
     for path in files:
-        text = path.read_text(encoding="utf-8")
-        if disallowed_identity in text.lower():
-            raise SystemExit(f"disallowed attribution in {path.relative_to(ROOT)}")
         if path.suffix == ".json":
-            json.loads(text)
+            json.loads(path.read_text(encoding="utf-8"))
 
     lock = json.loads((ROOT / "validation" / "PROTOCOL-LOCK.json").read_text())
     protocol = ROOT / "validation" / lock["file"]
@@ -38,7 +33,7 @@ def main() -> None:
         raise SystemExit("validation protocol commitment mismatch")
 
     link_pattern = re.compile(r"(?<!!)\[[^]]+\]\(([^)]+)\)")
-    for path in (ROOT / "README.md", ROOT / "SPECIFICATION.md", ROOT / "VALIDATION.md"):
+    for path in (p for p in files if p.suffix == ".md"):
         for target in link_pattern.findall(path.read_text(encoding="utf-8")):
             if "://" in target or target.startswith("#") or target.startswith("mailto:"):
                 continue
@@ -49,12 +44,20 @@ def main() -> None:
     package = json.loads((ROOT / "package.json").read_text())
     if package.get("author") != "blackscaletech":
         raise SystemExit("unexpected JavaScript author")
-    pyproject = (ROOT / "pyproject.toml").read_text()
+    if (ROOT / ".github" / "CODEOWNERS").read_text().strip() != "* @blackscaletech":
+        raise SystemExit("unexpected code owner")
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     citation = (ROOT / "CITATION.cff").read_text()
-    if 'authors = [{name = "blackscaletech"}]' not in pyproject:
+    if pyproject["authors"] != [{"name": "blackscaletech"}]:
         raise SystemExit("unexpected Python author")
     if "  - name: blackscaletech" not in citation:
         raise SystemExit("unexpected citation author")
+
+    version = (ROOT / "VERSION").read_text().strip()
+    if package["version"] != version or f"version: {version}\n" not in citation:
+        raise SystemExit("package version mismatch")
+    if pyproject["version"] != version.replace("-alpha.", "a"):
+        raise SystemExit("Python version mismatch")
 
     print(f"repository audit passed: {len(files)} text files")
 

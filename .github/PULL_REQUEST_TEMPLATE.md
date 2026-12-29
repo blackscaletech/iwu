@@ -1,11 +1,9 @@
 ## Change
 
-Describe the proposed change and why it belongs in the IWU-S20 standard candidate.
+What problem does this solve? Include a small example when it changes a measurement.
 
-## Evidence
+## Checks
 
-- [ ] Python tests pass.
-- [ ] JavaScript tests pass.
-- [ ] Cross-language fixtures still pass, or their deliberate change is explained.
-- [ ] Specification and implementation remain consistent.
-- [ ] Measurement claims include limitations and falsification conditions.
+- [ ] Python and JavaScript tests pass.
+- [ ] Shared fixtures and documentation reflect the change.
+- [ ] Any impact on existing reports is explained.

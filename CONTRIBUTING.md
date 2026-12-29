@@ -1,20 +1,5 @@
 # Contributing
 
-IWU-S20 is intended to be challenged and improved in public. Open an issue before
-large changes so the measurement claim, estimand, and falsification plan can be
-discussed before implementation.
+For a bug, include a minimal example with synthetic data and a regression test. For a change to how jobs are counted, describe the use case and add the expected results to the [shared fixtures](validation/outcomes-vectors.json). Update the [specification](SPECIFICATION.md) and both implementations together.
 
-Changes to the formula or normative record require:
-
-1. a written failure mode or use case;
-2. a predeclared falsification test;
-3. Python and JavaScript conformance fixtures;
-4. explicit compatibility and migration notes; and
-5. updated claim boundaries.
-
-Bug fixes should include a regression test. Empirical claims should include the
-data boundary, reference, verifier, sampling unit, dependence assumptions, and
-enough evidence for reproduction.
-
-Maintainer and initial author:
-[@blackscaletech](https://github.com/blackscaletech).
+Run the [checks](VALIDATION.md) before submitting. Describe any effect on previously stored reports. Keep customer data, prompts and credentials out of issues and test fixtures.

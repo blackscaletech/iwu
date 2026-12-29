@@ -1,0 +1,22 @@
+{
+  "tool": "promtool 3.17.0 darwin/arm64",
+  "revision": "09044a3c117f4690a75518ae0ef591a9c7181939",
+  "source": "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.darwin-arm64.tar.gz",
+  "release_archive_digest": "sha256:9b104a44c145964e774e03a846a81a7021afc2647410a8d486119ca72e8523df",
+  "files_sha256": {
+    "iwu.rules.yml": "92fb7f0b68a83f16ec753973dc05df8ef5e0e7856871985ecf006ce50e5cad50",
+    "iwu.test.yml": "c0e3af66635afebc9998eef8d2d1e05757efe0155941b513d4cb8b6a25017e46"
+  },
+  "test_groups": 5,
+  "expression_checks": 13,
+  "results": {
+    "promtool check rules iwu.rules.yml": {
+      "exit": 0,
+      "output": "Checking iwu.rules.yml\n  SUCCESS: 5 rules found"
+    },
+    "promtool test rules iwu.test.yml": {
+      "exit": 0,
+      "output": "Processing test file: iwu.test.yml\n  SUCCESS"
+    }
+  }
+}

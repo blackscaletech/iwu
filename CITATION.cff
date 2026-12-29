@@ -1,17 +1,16 @@
 cff-version: 1.2.0
-message: "Please cite the IWU-S20 standard candidate and reference implementation."
+message: "Please cite the IWU draft and reference implementation."
 type: software
-title: "IWU-S20: Reference-Centered Verified Inference Work"
+title: "IWU: Inference Work Units"
 authors:
   - name: blackscaletech
     website: "https://github.com/blackscaletech"
-version: 0.2.0-alpha.1
-date-released: 2026-09-18
+version: 0.3.0-alpha.1
+date-released: 2026-12-29
 repository-code: "https://github.com/blackscaletech/iwu"
 license: MIT
 keywords:
   - AI evaluation
   - inference measurement
   - verified outcomes
-  - information theory
   - reproducibility
